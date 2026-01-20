@@ -93,36 +93,6 @@ install.packages(c("dplyr", "ggplot2", "sandwich", "lmtest", "stargazer", "gridE
 
 ---
 
-## How to Run
-
-### Reproduce Full Analysis (Recommended)
-
-**Location:** `Rmd File/Labor Economics Analysis.Rmd`
-
-1. **Open in RStudio**
-   - Open `Labor Economics Analysis.Rmd`
-   - Ensure working directory is project root
-
-2. **Install Packages** (if needed)
-   ```r
-   install.packages(c("dplyr", "ggplot2", "sandwich", "lmtest", "stargazer", "gridExtra", "knitr"))
-   ```
-
-3. **Knit Document**
-   - Click "Knit" button (or Ctrl/Cmd + Shift + K)
-   - Or run: `rmarkdown::render("Rmd File/Labor Economics Analysis.Rmd")`
-
-**Output:** Generates PDF with complete analysis, tables, plots, and statistical results
-
-**Pipeline:** Data loading → filtering (69K observations) → EDA → regression models → robust SEs → diagnostics → results
-
-### Quick Start
-
-- **View Results:** Open `Report/Labor Economics Analysis.pdf`
-- **View Code:** Open `Rmd File/Labor Economics Analysis.Rmd`
-
----
-
 ## Notes: Limitations and Next Steps
 
 ### Current Limitations:
@@ -155,7 +125,7 @@ install.packages(c("dplyr", "ggplot2", "sandwich", "lmtest", "stargazer", "gridE
 ### Academic Context:
 
 - **Institution:** UC Berkeley School of Information
-- **Course:** Statistical Analysis (W203)
+- **Course:** DATASCI 203 - Statistics for Data Science
 - **Timeline:** May 2024 - August 2024
 
 ---
