@@ -1,0 +1,261 @@
+---
+title: "Lab 2 Report"
+author: "Sebastian Rosales, Adwith Malpe, Kent Bourgoing, Jonathan Hsiao"
+date: "2024-07-20"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(dplyr)
+library(ggplot2)
+library(sandwich)
+library(lmtest)
+library(stargazer)
+library(gridExtra)
+library(ggplot2)
+```
+
+\newpage
+
+\setcounter{page}{1}
+
+## Introduction
+
+The US Census Bureau published the data for the 2023 Annual Social and Economic Supplement (ASEC) of the Current Population Survey (CPS). The CPS ASEC 2023 dataset proves a comprehensive view of the US economic and social landscape that is imperative for informed policy-making. This study thoroughly entails monthly labor force statistics, work experience, income, noncash benefits, health insurance, and migration patterns. This topic is of interest as it considers economic well-being in understanding income distribution and employment trends for addressing economic disparities, social equity in identifying the most vulnerable populations, guiding social welfare programs to assist those in need, and public health where health insurance coverage statistics are vital for assessing healthcare accessibility and shaping health policies to ensure comprehensive coverage for citizens. Given the information regarding income and labor force statistics, a large interest lies in how citizens can improve their earnings based on their work ethic and results in the following question at hand.
+
+The **research question** in observance states is there a statistically significant relationship between the number of hours worked per week and the salary earned among the US civilian noninstitutionalized population?
+
+## Description of the Data Source
+
+The data was collected from the 2023 Annual Social and Economic Supplement (ASEC) of the Current Population Survey (CPS). It was jointly sponsored by the US Census Bureau and the US Bureau of Labor Statistics and conducted over three months: February, March, and April. Multistage probability sampling was conducted based on the decennial census results and a sample covers all 50 states and the District of Columbia. There were approximately 89,000 addresses sampled, where 78,000 were eligible for interviews and 57,000 interviews were conducted. The units of observation include individuals, families, and households. Additionally, the civilian noninstitutionalized population of the US that includes Armed Forces members are units as well. Employment and unemployment data reflects the work experience, employment status, occupation, and any industry data for people above the age of 15 years. Income and Noncash benefits reflect total income, income components, non-cash income (i.e. food stamps, health insurance), health insurance coverage that reflects health insurance status and coverage types, demographic characteristics that reflect age, sex, household relationships; geographic mobility and migration that reflects data on household and family characteristics, and geographic coverage that reflects the area including states, regions, divisions, counties, and principal cities. Given the provided data, the analysis of how salary relates to time worked can be analyzed and potential relationships may be identified.
+
+```{r load data, echo=FALSE}
+#df_raw <- read.csv("pppub23.csv")
+#df <- df_raw %>% filter(WSAL_VAL != 0)
+#df['LOG_WSAL_VAL'] = log(df['WSAL_VAL'], base = 10)
+#sliced_data = df %>% select("HRSWK", "WSAL_VAL", "LOG_WSAL_VAL")
+
+#write.csv(sliced_data, "clean_wage_hours.csv", col.names = TRUE)
+
+```
+
+```{r, echo=FALSE}
+df = read.csv("clean_wage_hours.csv")
+```
+
+## Operationalization
+
+To describe the relationship between the number of hours worked and one's salary, we first need to define and understand the key variables in our dataset. The variable WSAL_VAL represents an individual\'s total wage and salary earnings, while the variable HRSWK indicates the typical number of hours worked per week. Both variables are important for analyzing the relationship between salary and work hours. Our dataset comprises of 146,133 observations. However, we excluded individuals who reported a "0" for their salary, as this may indicated that the individual was either unemployment in 2023 or a refused to answer the question. This exclusion left us with 69,148 observations after removing 76,985 responses. Distribution plots (see Figure 3 in Appendix) were generated to display the data range for both variables. The weekly hours worked by our respondents vary from 1 to 99. The majority, over 40,000 respondents, reported working between 30 and 40 hours per week. However, more than 10,000 respondents indicated they work more than 40 hours per week. Regarding salary, the range spans from \$1 to \$1,549,999 annually.
+
+```{r, fig.height= 2, echo=FALSE, message=FALSE, warning=FALSE, fig.cap= "Scatter plot of Hours Worked Per Week vs Salary and Hours Worked Per Week vs log of Salary"}
+
+# Distribution plots for Hours Worked (hr) and Total Earnings
+p1 <- ggplot(data = df, aes(x = HRSWK, y = WSAL_VAL)) +
+  geom_point() +
+  geom_smooth(se = FALSE) +
+  labs(title = "Hours Worked vs Salary", x = "Hours Worked per Week", y = "Salary in USD ($)") +
+  theme_minimal() +
+  theme(plot.title = element_text(hjust = 0.5),
+        axis.title = element_text(size = 12),
+        axis.text.x = element_text(hjust = 0.5)) 
+
+p2 <- ggplot(data = df, aes(x = HRSWK, y = log(WSAL_VAL))) +  # using log() for natural logarithm
+  geom_point() +  
+  geom_smooth(method = "lm", se = FALSE) + 
+  labs(title = "Hours Worked vs log(Salary)", x = "Hours Worked per Week", y = "Salary in USD ($)") +
+  theme_minimal() +
+  theme(plot.title = element_text(hjust = 0.5),  
+        axis.title = element_text(size = 12),  
+        axis.text.x = element_text(hjust = 0.5))  
+
+
+grid.arrange(p1, p2, nrow = 1, ncol = 2)
+
+```
+
+## Model Specification
+
+To comprehensively understand the relationship between total earnings (Y) and hours worked per week (X), we employ two regression models:
+
+1.  A basic linear regression model with untransformed variables:
+
+```{=tex}
+\vspace{-.7cm}
+\[
+Y = \beta_0 + \beta_1 X + \epsilon
+\]
+\vspace{-1cm}
+```
+```{r, echo=FALSE}
+model_linear = lm(WSAL_VAL ~ HRSWK, data = df)
+```
+
+2.  A linear regression model with the log transformation of Y and the addition of the squared term of X
+
+```{=tex}
+\vspace{-.7cm}
+\[
+log_{10}(Y) = \beta_0 + \beta_1 X + \epsilon
+\]
+\vspace{-.5cm}
+```
+```{r, echo = FALSE}
+model_log_linear = lm(LOG_WSAL_VAL ~ HRSWK, data = df)
+```
+
+The transformations we selected are based on the relationships we observed in the data. Since the distribution of total earnings exhibits a heavy right tail, we chose to apply a log transformation to reduce skewness and enable a more linear relationship.
+
+```{r, echo=FALSE, results='hide'}
+robust_se_1 <- sqrt(diag(vcovHC(model_linear, type = "HC1")))
+robust_se_2 <- sqrt(diag(vcovHC(model_log_linear, type = "HC1")))
+
+stargazer(model_linear, model_log_linear, se = list(robust_se_1, robust_se_2), 
+          title = "Linear Regression Model: Total Wage and Salary Earnings",
+          covariate.labels = c("Hours Worked Per Week",  "Intercept"),
+          dep.var.labels = c("Total Wage and Salary Earnings", "Log of Total Wage and Salary Earnings"), font.size = "small")
+```
+
+```{=tex}
+\begin{table}[!htbp] \centering 
+  \caption{Linear Regression Model: Total Wage and Salary Earnings} 
+  \label{} 
+\small 
+\begin{tabular}{@{\extracolsep{5pt}}lcc} 
+\\[-1.8ex]\hline 
+\hline \\[-1.8ex] 
+ & \multicolumn{2}{c}{\textit{Dependent variable:}} \\ 
+\cline{2-3} 
+\\[-1.8ex] & Total Wage and Salary Earnings & Log of Total Wage and Salary Earnings \\ 
+\\[-1.8ex] & (1) & (2)\\ 
+\hline \\[-1.8ex] 
+ Hours Worked Per Week & 2,231.589$^{***}$ & 0.024$^{***}$ \\ 
+  & (33.404) & (0.0002) \\ 
+  & & \\ 
+ Intercept & $-$20,251.660$^{***}$ & 3.668$^{***}$ \\ 
+  & (1,181.719) & (0.009) \\ 
+  & & \\ 
+\hline \\[-1.8ex] 
+Observations & 69,148 & 69,148 \\ 
+R$^{2}$ & 0.083 & 0.307 \\ 
+Adjusted R$^{2}$ & 0.083 & 0.307 \\ 
+Residual Std. Error (df = 69146) & 81,604.940 & 0.402 \\ 
+F Statistic (df = 1; 69146) & 6,249.320$^{***}$ & 30,601.390$^{***}$ \\ 
+\hline 
+\hline \\[-1.8ex] 
+\textit{Note:}  & \multicolumn{2}{r}{$^{*}$p$<$0.1; $^{**}$p$<$0.05; $^{***}$p$<$0.01} \\ 
+\end{tabular} 
+\end{table}
+```
+## Model Assumptions
+
+In order for our models to be valid, the large-sample linear model assumptions must be true: data must be identical and independently distributed (IID), and a unique Best Linear Predictor (BLP) must exist.
+
+First, we'll evaluate the IID assumption. Given that our data was collected by the US Census it is possible that multiple entries might be related. For example, there could be multiple respondents who are related to each other, might live in the same community, might work under the same company, etc. However, since the US Census collects data from US residents all over the country, it is highly unlikely that with a sample size of 69,148, a significant level of dependency will be observed. Additionally, since all of the data is collected from the US resident population it should be identically distributed.
+
+Next, we'll evaluate whether a unique BLP exists. From Figure 3 in the Appendix, we can see that the distribution of salary has a right-tailed skewness. This makes intuitive sense given that wealth is not evenly distributed and there are higher probabilities that we will see salaries that are much larger than the mean. However, the heavy-tail might indicate non-finite variance, which means the BLP may not exist. As for uniqueness, both models will have no problems with colinearity given that hours worked per week is our only independent variable.
+
+## Model Results and Interpretation
+
+The regression model with untransformed variables has a coefficient of 2,231.589 for the Hours Worked Per Week variable, which is statistically significant with a p-value \< 0.01. This means that for every additional hour worked, the model expects an increase in Total Earnings of about \$2,232. The intercept of this model is -20,251.66, which suggests that someone who had zero Hours Worked would have negative Total Earnings. This intercept doesn't make much sense in the real world.
+
+The transformed regression model displayed an Hours Worked Per Week coefficient of 0.024 and a constant of 3.668. Both coefficients were found to be statistically significant at an alpha level of 0.01, as demonstrated by a p-value lower than 0.01. With this model, the intercept is more interpretable as it is a positive number. However, might not apply perfectly to the real world since it doesn't make sense to make money without working a single hour. However, the model does provide us with slightly more realistic numbers when considering working a single hour or higher. For instance, if you work a single hour per week you can expect a wage of 4,920.40\$, ($10^{(0.024 + 3.668)}$). Additionally, for every hour you work, you can expect an increase in wage of around 5.6%, ($10^{.024}$).
+
+Because the dependent variables in the two models have different scales (logged vs unlogged), we can't directly compare R-squared values. Because the two models aren't nested, we can't use an F-test either. To compare the two models, we transformed the predictions from the logged model back to the original scale and then compared RMSE. Using this approach, the transformed model actually performs worse. This is a bit surprising, because the rationale behind our transformations seem to make logical sense.
+
+```{r, echo=FALSE}
+# Predictions from model_1 (unlogged model)
+pred_1 <- predict(model_linear, newdata = df)
+
+# Predictions from model_2 (logged model), transformed back to original scale
+pred_2_log <- predict(model_log_linear, newdata = df)
+pred_2 <- exp(pred_2_log)
+
+# Calculate RMSE for both models
+rmse_1 <- sqrt(mean((df$WSAL_VAL - pred_1)^2))
+rmse_2 <- sqrt(mean((df$WSAL_VAL - pred_2)^2))
+
+print(paste("RMSE for unlogged model: ", rmse_1))
+print(paste("RMSE for logged model: ", rmse_2))
+```
+
+## Overall Effect
+
+Ultimately, both models agree that Hours Worked Per Week has a statistically significant effect on Total Earnings, and both models also show a practically significant effect size that is either greater than \$2000 or greater than 5% per additional hour worked, which are both amounts that can make a meaningful impact on a person's financial well-being. However, neither model appears to fit the data particularly well with both models exhibiting RMSE (unlogged) greater than 80000, which is extremely high in the context of annual earnings. This could be due to the fact that earnings is highly skewed and difficult to fit with a linear model, and earnings also depend on many other factors that are omitted from a single-variable model.
+
+The findings from this study can aid labor policymakers in gaining a deeper understanding of the workforce dynamics. This research serves as a foundational step towards further exploring the relationship between earnings and work hours. Ultimately, these insights could potentially guide policymakers in creating a more balanced and equitable labor system.
+
+\newpage
+
+## Appendix
+
+1.  Link to Data Source: <https://www.census.gov/data/datasets/2023/demo/cps/cps-asec-2023.html>
+
+2.  List of Model Specifications We Tried:
+
+    -   Log-Log: We chose not to use this model because the hours worked variable does not really have a heavy tail, so a log transform didn't seem necessary.
+
+    -   Log-Polynomial: We chose not to use this model because the RMSE did not really improve with the squared term, so we felt the additional complexity of interpreting the extra term was not worth it.
+
+```{=tex}
+$$
+\log_{10}(Y) = \beta_0 + \beta_1 \log_{10}(X) + \epsilon
+$$
+```
+```{=tex}
+$$
+\log_{10}(Y) = \beta_0 + \beta_1 X + \beta_2 X^2 + \epsilon
+$$
+```
+3.  Residual Plots:
+
+```{r, echo=FALSE, fig.height= 2, fig.width=4, fig.cap= "Residuals vs. Fitted for Transformed Model"}
+df_residuals <- data.frame(
+  Fitted = fitted(model_log_linear),
+  Residuals = resid(model_log_linear)
+)
+
+# Plot residuals vs. fitted values using ggplot2
+ggplot(df_residuals, aes(x = Fitted, y = Residuals)) +
+  geom_point() +
+  geom_hline(yintercept = 0, col = "red") +
+  labs(title = "Residuals vs. Fitted Values",
+       x = "Fitted Values",
+       y = "Residuals") +
+  theme_minimal()
+```
+
+4.  Additional Plots:
+
+```{r, echo=FALSE, fig.height=2, fig.cap="Distribution plots of Hours Worked per Week and Salary"}
+# Define breaks
+HRSWK_breaks <- seq(from = 0, to = 100, by = 10)  
+WSAL_breaks <- seq(from = 0, to = 250000, by = 25000) 
+
+# Distribution plots for Hours Worked (hr) and Total Earnings
+p1 <- ggplot(data = df, aes(x = HRSWK)) +
+  geom_histogram(breaks = HRSWK_breaks, fill = "#69b3a2", color = "black", alpha = 0.7) +
+  scale_x_continuous(breaks = HRSWK_breaks) + 
+  labs(title = "Hours Worked per Week Distribution",
+       x = "Hours Worked",
+       y = "Frequency") +
+  theme_minimal() +
+  theme(plot.title = element_text(hjust = 0.5),
+        axis.title = element_text(size = 12),
+        axis.text.x = element_text(hjust = 0.5))  
+
+p2 <- ggplot(data = df, aes(x = WSAL_VAL)) +
+  geom_histogram(breaks = WSAL_breaks, fill = "#ffcccb", color = "black", alpha = 0.7) +
+  scale_x_continuous(breaks = WSAL_breaks) + 
+  labs(title = "Salary Distribution",
+       x = "Salary in USD ($)",
+       y = "Frequency") +
+  theme_minimal() +
+  theme(plot.title = element_text(hjust = 0.5),
+        axis.title = element_text(size = 12),
+        axis.text.x = element_text(hjust = 0.5, angle = 45)) 
+
+
+grid.arrange(p1, p2, nrow = 1, ncol = 2)
+
+```
